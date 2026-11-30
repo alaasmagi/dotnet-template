@@ -154,7 +154,7 @@ Use what the package already provides before writing anything new:
 - **User scoping** is automatic for entities implementing `IBaseEntityUserId<TKey>` - never add manual user filters on top.
 - **Expected failures return `IMethodResponse<T>`** (`MethodResponse`, `Error`, `ErrorDefaults` from `Base.DTO`) - no custom result/error types. Exceptions (`BaseException` / `HttpException`) only for unexpected failures.
 - **Cache:** callers use `IAppCache` (incl. `GetOrSetAsync` for cache-aside); the Redis store in `External/Cache` inherits `BaseCache`.
-- **Messaging:** publish with `BaseEventEnvelope<TContent>`, consume with `RabbitMqConsumerBase<TContent>` (ack or reject) or `RabbitMqDeliveryConsumerBase<TContent>` (ack, requeue or reject per message); RabbitMQ specifics only in External/`Configuration/`.
+- **Messaging:** publish with `BaseEventEnvelope<TContent>`, consume with `RabbitMqConsumerBase<TContent>`; RabbitMQ specifics only in External/`Configuration/`.
 - **Keycloak:** auth, role claims and admin API go through `Base.Keycloak` helpers - never hand-write JWT/OIDC setup.
 - All `alaasmagi.Base.*` packages are kept on the same version. Updating one means updating all.
 - If the base package is missing something that would be reusable across projects, tell me instead of building it locally - it may belong in the package.
@@ -205,17 +205,50 @@ Write custom behavior only where the feature differs from generic CRUD or messag
 - Never put `[DEPLOY]` in a suggested commit message - it triggers a production deploy. I add it myself.
 - Commit messages and PR texts go in the chat only, never into files.
 
-## 10. Environment Variables - HARD Rules
-- Environment variables live only in `.env`. Never put config values anywhere else (no hardcoded defaults in code, no inline values in compose files or workflows).
+## 10. Environment Variables & Deployment - HARD Rules
+### Environment variables
+- Environment variables live only in `.env`. Never put config values anywhere else (no hardcoded defaults in code, no inline values in workflows). The only defaults allowed are the `${VAR:-default}` ones in the `docker-compose.yml` template below.
 - Only exception: `appsettings*.json` may contain non-secret framework settings like `Logging` (log levels). Anything secret or environment-specific (connection strings, URLs, credentials, keys) goes in `.env`.
+- `.env` always starts with `ASPNETCORE_ENVIRONMENT`, `APP_PORT`, `HOST_PORT`, followed by the app's own variables.
+- The database is configured with one variable, `DATABASE_CONNECTION_STRING`. Never split it into host/user/password variables.
 - `.env.example` is a copy of `.env` with the same keys in the same order and all values empty.
 - `.env` and `.env.example` must ALWAYS be in sync. Every added, renamed or removed variable is changed in both files in the same step.
 - Format is exactly `UPPER_SNAKE_CASE=value` - no spaces around `=`, no other naming style. In `.env.example`: `UPPER_SNAKE_CASE=`
 - Never invent secret values. A new secret goes into `.env` with an empty value and is listed under Manual steps for me to fill in.
 - Every env change must also be applied everywhere the variable is referenced, ALWAYS including:
-  - `.github/workflows/*` (e.g. `.env` generation from GitHub secrets)
-  - Docker files: `Dockerfile*`, `docker-compose*.yml` / `compose*.yml`, and any other Docker-related folders or files
+  - `.github/workflows/deploy.yml`: the step's `env:` mapping from `secrets.*`, the `: "${VAR:?VAR is required}"` check (for required values) and the `printf 'VAR=%s\n'` line that writes `.env`
+  - Docker files: `Dockerfile*`, `docker-compose.yml`, and any other Docker-related folders or files
 - Before finishing an env change, search the whole repo for the variable name to verify no reference was missed.
+
+### Docker Compose
+- There is exactly one compose file, `docker-compose.yml`, used both locally and in production. No other compose files (no `compose.yaml`, no `docker-compose.dev.yml`, no override files).
+- It follows this template exactly; only `<app-slug>` changes:
+  ```yaml
+  services:
+    web:
+      image: ${IMAGE_NAME:-<app-slug>}:${IMAGE_TAG:-latest}
+      container_name: ${CONTAINER_NAME:-<app-slug>}
+      restart: unless-stopped
+      env_file:
+        - ${ENV_FILE:-.env}
+      ports:
+        - "${HOST_PORT:-8080}:${APP_PORT:-8080}"
+      networks:
+        - proxy
+  networks:
+    proxy:
+      external: true
+  ```
+- Infrastructure (Postgres, RabbitMQ, Keycloak, ...) is never added to the compose file; the app reaches it through `.env` values.
+
+### Deployment workflow
+- Deployment is done only by `.github/workflows/deploy.yml`, following the standard template:
+  - Triggers: `workflow_dispatch`, and `push` to `main` only when the commit message contains `[DEPLOY]` (see Section 9 - I add `[DEPLOY]` myself). `concurrency` group `deploy-<app-slug>` with `cancel-in-progress: true`.
+  - Workflow-level `env:` holds only `IMAGE_NAME`, `REMOTE_APP_DIR` (`/opt/<app-slug>`), `APP_PORT`, `HOST_PORT`.
+  - Steps, in order: checkout -> `docker build --pull` tagged `${IMAGE_NAME}:${GITHUB_SHA}` -> `docker save | gzip` -> create `.env` from GitHub secrets (required-value checks, `ASPNETCORE_ENVIRONMENT=Production`, `chmod 600`) -> configure SSH from `VPS_SSH_KEY`/`VPS_HOST`/`VPS_PORT` -> upload `image.tar.gz`, `.env`, `docker-compose.yml` to `REMOTE_APP_DIR` -> on the VPS: `docker load`, create the `proxy` network if missing, `docker compose --env-file .env -f docker-compose.yml up -d --remove-orphans`, `docker image prune -f`.
+  - Every shell step uses `set -euo pipefail`.
+- Secrets come only from GitHub secrets. Never echo them, never commit a generated `.env`.
+- Any new runtime variable needs a matching GitHub secret; say so explicitly in the change summary.
 
 ## 11. Change Summary (every task that changes files)
 At the end of the response:
