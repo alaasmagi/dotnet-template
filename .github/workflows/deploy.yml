@@ -1,0 +1,133 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: deploy-<app-slug>
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: <app-slug>
+  REMOTE_APP_DIR: /opt/<app-slug>
+  APP_PORT: "8080"
+  HOST_PORT: "8080"
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[DEPLOY]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: |
+          set -euo pipefail
+          docker build --pull -t "${IMAGE_NAME}:${GITHUB_SHA}" .
+
+      - name: Save image
+        run: |
+          set -euo pipefail
+          docker save "${IMAGE_NAME}:${GITHUB_SHA}" | gzip > image.tar.gz
+
+      - name: Create .env
+        env:
+          DATABASE_CONNECTION_STRING: ${{ secrets.DATABASE_CONNECTION_STRING }}
+          REDIS_CONNECTION_STRING: ${{ secrets.REDIS_CONNECTION_STRING }}
+          CACHE_KEY_PREFIX: ${{ secrets.CACHE_KEY_PREFIX }}
+          CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS: ${{ secrets.CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS }}
+          RABBITMQ_URI: ${{ secrets.RABBITMQ_URI }}
+          RABBITMQ_QUEUE: ${{ secrets.RABBITMQ_QUEUE }}
+          RABBITMQ_EXCHANGE: ${{ secrets.RABBITMQ_EXCHANGE }}
+          APP_SLUG: ${{ secrets.APP_SLUG }}
+          GLITCHTIP_DSN: ${{ secrets.GLITCHTIP_DSN }}
+          GLITCHTIP_RELEASE: ${{ secrets.GLITCHTIP_RELEASE }}
+          RATE_LIMIT_PERMIT_LIMIT: ${{ secrets.RATE_LIMIT_PERMIT_LIMIT }}
+          RATE_LIMIT_WINDOW_SECONDS: ${{ secrets.RATE_LIMIT_WINDOW_SECONDS }}
+          RATE_LIMIT_QUEUE_LIMIT: ${{ secrets.RATE_LIMIT_QUEUE_LIMIT }}
+          KEYCLOAK_AUTHORITY: ${{ secrets.KEYCLOAK_AUTHORITY }}
+          KEYCLOAK_CLIENT_ID: ${{ secrets.KEYCLOAK_CLIENT_ID }}
+          KEYCLOAK_CLIENT_SECRET: ${{ secrets.KEYCLOAK_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          : "${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is required}"
+          : "${REDIS_CONNECTION_STRING:?REDIS_CONNECTION_STRING is required}"
+          : "${CACHE_KEY_PREFIX:?CACHE_KEY_PREFIX is required}"
+          : "${CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS:?CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS is required}"
+          : "${RABBITMQ_URI:?RABBITMQ_URI is required}"
+          : "${RABBITMQ_QUEUE:?RABBITMQ_QUEUE is required}"
+          : "${RABBITMQ_EXCHANGE:?RABBITMQ_EXCHANGE is required}"
+          : "${APP_SLUG:?APP_SLUG is required}"
+          : "${RATE_LIMIT_PERMIT_LIMIT:?RATE_LIMIT_PERMIT_LIMIT is required}"
+          : "${RATE_LIMIT_WINDOW_SECONDS:?RATE_LIMIT_WINDOW_SECONDS is required}"
+          : "${RATE_LIMIT_QUEUE_LIMIT:?RATE_LIMIT_QUEUE_LIMIT is required}"
+          : "${KEYCLOAK_AUTHORITY:?KEYCLOAK_AUTHORITY is required}"
+          : "${KEYCLOAK_CLIENT_ID:?KEYCLOAK_CLIENT_ID is required}"
+          : "${KEYCLOAK_CLIENT_SECRET:?KEYCLOAK_CLIENT_SECRET is required}"
+          {
+            printf 'ASPNETCORE_ENVIRONMENT=%s\n' "Production"
+            printf 'APP_PORT=%s\n' "${APP_PORT}"
+            printf 'HOST_PORT=%s\n' "${HOST_PORT}"
+            printf 'DATABASE_CONNECTION_STRING=%s\n' "${DATABASE_CONNECTION_STRING}"
+            printf 'REDIS_CONNECTION_STRING=%s\n' "${REDIS_CONNECTION_STRING}"
+            printf 'CACHE_KEY_PREFIX=%s\n' "${CACHE_KEY_PREFIX}"
+            printf 'CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS=%s\n' "${CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS}"
+            printf 'RABBITMQ_URI=%s\n' "${RABBITMQ_URI}"
+            printf 'RABBITMQ_QUEUE=%s\n' "${RABBITMQ_QUEUE}"
+            printf 'RABBITMQ_EXCHANGE=%s\n' "${RABBITMQ_EXCHANGE}"
+            printf 'APP_SLUG=%s\n' "${APP_SLUG}"
+            printf 'GLITCHTIP_DSN=%s\n' "${GLITCHTIP_DSN}"
+            printf 'GLITCHTIP_RELEASE=%s\n' "${GLITCHTIP_RELEASE}"
+            printf 'RATE_LIMIT_PERMIT_LIMIT=%s\n' "${RATE_LIMIT_PERMIT_LIMIT}"
+            printf 'RATE_LIMIT_WINDOW_SECONDS=%s\n' "${RATE_LIMIT_WINDOW_SECONDS}"
+            printf 'RATE_LIMIT_QUEUE_LIMIT=%s\n' "${RATE_LIMIT_QUEUE_LIMIT}"
+            printf 'KEYCLOAK_AUTHORITY=%s\n' "${KEYCLOAK_AUTHORITY}"
+            printf 'KEYCLOAK_CLIENT_ID=%s\n' "${KEYCLOAK_CLIENT_ID}"
+            printf 'KEYCLOAK_CLIENT_SECRET=%s\n' "${KEYCLOAK_CLIENT_SECRET}"
+          } > .env
+          chmod 600 .env
+
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          : "${VPS_SSH_KEY:?VPS_SSH_KEY is required}"
+          : "${VPS_HOST:?VPS_HOST is required}"
+          : "${VPS_PORT:?VPS_PORT is required}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "${VPS_SSH_KEY}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${VPS_PORT}" "${VPS_HOST}" >> ~/.ssh/known_hosts
+          {
+            printf 'Host vps\n'
+            printf '  HostName %s\n' "${VPS_HOST}"
+            printf '  Port %s\n' "${VPS_PORT}"
+            printf '  IdentityFile ~/.ssh/id_deploy\n'
+            printf '  IdentitiesOnly yes\n'
+          } > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+      - name: Upload files
+        run: |
+          set -euo pipefail
+          ssh vps "mkdir -p '${REMOTE_APP_DIR}'"
+          scp image.tar.gz .env docker-compose.yml "vps:${REMOTE_APP_DIR}/"
+
+      - name: Deploy on VPS
+        run: |
+          set -euo pipefail
+          ssh vps "IMAGE_NAME='${IMAGE_NAME}' IMAGE_TAG='${GITHUB_SHA}' REMOTE_APP_DIR='${REMOTE_APP_DIR}' bash -s" <<'EOF'
+          set -euo pipefail
+          cd "${REMOTE_APP_DIR}"
+          gunzip -c image.tar.gz | docker load
+          docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
+          docker compose --env-file .env -f docker-compose.yml up -d --remove-orphans
+          docker image prune -f
+          EOF
