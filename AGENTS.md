@@ -146,16 +146,18 @@ The layer boundaries below are strict. Never add a project reference that breaks
 
 ### Base package (`alaasmagi.Base.*`)
 Use what the package already provides before writing anything new:
-- **Domain entities** inherit from a `Base.Domain` class (`BaseEntity...`, `...WithMeta`, `...Concurrency`, `...SoftDelete`, `BaseEntityUser...` variants). Identity users/roles inherit from `Base.Domain.Identity`.
-- **Repositories** inherit from `BaseRepository<...>` / `BaseRepositorySoftDelete<...>`; the UoW inherits `BaseUow<AppDbContext>`. **Services** inherit from `BaseService<...>` / `BaseServiceSoftDelete<...>`.
+- **Domain entities** inherit from a `Base.Domain` class (`BaseEntity...`, `...WithMeta`, `...Concurrency`, `...SoftDelete`, `BaseEntityUser...` variants). Do not use `Base.Domain.Identity` - users live in Keycloak, the app only keeps the `AppUser` projection.
+- **Repositories** inherit from `BaseRepository<...>` / `BaseRepositorySoftDelete<...>`; the UoW inherits `BaseUow<AppDbContext>`. **Services** inherit from the mapper-free `BaseService<TDomainEntity, TRepository>` / `BaseServiceSoftDelete<...>` by default; the mapper variant only when Application exposes models other than domain entities.
 - **Repositories never save.** They stage changes; the service commits through the UoW.
 - **Metadata** (`CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`) is set by the repository base classes - never set it manually.
 - **Soft delete** goes through the `SoftDelete` variants - never implement your own `IsDeleted` handling.
 - **User scoping** is automatic for entities implementing `IBaseEntityUserId<TKey>` - never add manual user filters on top.
 - **Expected failures return `IMethodResponse<T>`** (`MethodResponse`, `Error`, `ErrorDefaults` from `Base.DTO`) - no custom result/error types. Exceptions (`BaseException` / `HttpException`) only for unexpected failures.
-- **Cache:** callers use `IAppCache` (incl. `GetOrSetAsync` for cache-aside); the Redis store in `External/Cache` inherits `BaseCache`.
-- **Messaging:** publish with `BaseEventEnvelope<TContent>`, consume with `RabbitMqConsumerBase<TContent>`; RabbitMQ specifics only in External/`Configuration/`.
-- **Keycloak:** auth, role claims and admin API go through `Base.Keycloak` helpers - never hand-write JWT/OIDC setup.
+- **Cache:** callers use `IAppCache` from `Contracts/External` (extends `IBaseCache`, incl. `GetOrSetAsync` for cache-aside); the Redis store in `External/Cache` inherits `BaseCache`.
+- **Messaging:** create envelopes with `BaseEventEnvelope<TContent>.Create(...)` and routing keys only with `BaseRoutingKey.For(envelope)`. Consume with `RabbitMqDeliveryConsumerBase<TContent>` when the handler must choose ack/requeue/reject, otherwise `RabbitMqConsumerBase<TContent>`. RabbitMQ specifics only in External/`Configuration/`.
+- **Idempotency:** every consumer is idempotent on the envelope `id` through `processed_messages`, staged in the same UoW commit as the change (see `AppUserService`).
+- **Keycloak:** auth, permission claims and admin API go through `Base.Keycloak` helpers - never hand-write JWT/OIDC setup.
+- **Authorization:** check permissions only, never role names - `[RequirePermission(module, Actions.X)]` / `.RequirePermission(...)` and `ICurrentUser.HasPermission`. Permissions are Keycloak client roles `{module}.{action}`; app-specific actions extend `Actions`. Every endpoint is denied by default: use `[Authorize]` for signed-in-only and `[AllowAnonymous]` for public endpoints. `ICurrentUser.Id` (`sub`) is the only user identifier; check `IsAuthenticated` before reading it on anonymous endpoints.
 - All `alaasmagi.Base.*` packages are kept on the same version. Updating one means updating all.
 - If the base package is missing something that would be reusable across projects, tell me instead of building it locally - it may belong in the package.
 - Naming in this file wins over the package README examples (e.g. `TodoEntity`, not `TodoDbEntity`).
@@ -167,9 +169,9 @@ Use what the package already provides before writing anything new:
 3. Web DTO + mapper - `DTO/Web/`, `DTO/Web/Mappers/`
 4. Repository + service interfaces - `Contracts/DataAccess/`, `Contracts/Application/`
 5. Repository + service implementations - `DataAccess/`, `Application/`
-6. API controller - `Web/API/Controllers/`
+6. API controller with `[RequirePermission]` on every action - `Web/API/Controllers/`
 7. DI wiring - `Web/Configuration/ServiceConfiguration.cs`
-8. Migration (if persistence changed) + unit tests
+8. New permissions listed under Manual steps (Keycloak client roles), migration (if persistence changed) + unit tests
 
 Write custom behavior only where the feature differs from generic CRUD or messaging.
 
@@ -185,17 +187,18 @@ Write custom behavior only where the feature differs from generic CRUD or messag
 ## 8. Platform Integration
 <!-- Only if the project uses the shared hubs. -->
 ### Contracts - HARD rules
-- The JWT contract (`<jwt-contract-location>`) and the event contract (`<event-contract-location>`) are the source of truth. Read the relevant one before any work on auth/claims or events.
+- The JWT contract (`docs/contracts/jwt-contract.md`) and the event contract (`docs/contracts/event-contract.md`) in `alaasmagi/base-nuget` are the source of truth. Read the relevant one before any work on auth/claims or events.
 - Implement them exactly as written: same field names, types, casing, values, routing keys and structure. No renamed, added, removed, merged or "improved" fields, no local variants or workarounds in the app.
 - If a contract doesn't fit the task, seems wrong, is ambiguous, or doesn't cover what's needed - stop and tell me before implementing anything that depends on it. Explain what doesn't fit and why. Never change, extend or reinterpret a contract yourself.
 
 ### Hubs
 - Auth goes through Keycloak (realm: `<app-slug>`). Never implement custom auth.
 - **API authentication uses JWT bearer tokens issued by Keycloak only.** No cookies, API keys, basic auth or any other scheme on API endpoints.
+  - Project-specific exceptions (e.g. a per-resource access token for anonymous use) must be listed here explicitly with their route scope. Such a token grants access to one resource, it does not authenticate a user: `ICurrentUser` stays anonymous. No route outside the listed scope may accept it.
 - **MVC views** use Keycloak OpenID Connect login with a cookie session - the only exception. Never use the cookie scheme on API endpoints or the bearer scheme on MVC views.
-- Async communication goes through RabbitMQ using the `Base.Message` envelope. Do not define a new envelope or change exchange/queue topology in code - topology is set up manually.
+- Async communication goes through RabbitMQ using the `Base.Message` envelope. Do not define a new envelope or change exchange/queue topology in code - topology is set up manually. Routing key is `{source}.{tenant}.{action}`; the app's own messages use `<app-slug>` as both source and tenant, actions are one kebab-case segment.
 - **Errors:** no new exception hierarchies unless asked (see Section 7). Errors are reported to error-hub (GlitchTip), never only to the console. No `try/catch` unless the code can actually handle the error - never swallow exceptions.
-- Email is sent via email-hub commands (`<app-slug>.<action>`), never directly from the app.
+- Email is sent via notification-hub commands (published on `notification-hub.commands`, content inherits `BaseNotificationContent`, one command per recipient), never directly from the app. New command actions are added to the event contract first.
 - Config comes from environment variables (`APP_SLUG` etc.) - see Section 10. Never hardcode secrets; never commit `.env`.
 
 ## 9. Version Control - HARD Rules
