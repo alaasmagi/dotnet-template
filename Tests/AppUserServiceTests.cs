@@ -20,7 +20,7 @@ public class AppUserServiceTests
         _repository = new FakeAppUserRepository();
         _processedMessages = new FakeProcessedMessageRepository();
         _uow = new FakeUow();
-        _service = new AppUserService(_repository, _processedMessages, _uow, new AppUserIdentityMapper());
+        _service = new AppUserService(_repository, _processedMessages, _uow);
     }
 
     [Test]

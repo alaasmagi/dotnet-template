@@ -78,7 +78,6 @@ public static class ServiceConfiguration
         services.AddDatabaseDeveloperPageExceptionFilter();
 
         services.AddScoped<IMapper<AppUser, AppUserEntity>, AppUserEntityMapper>();
-        services.AddScoped<IMapper<AppUser, AppUser>, AppUserIdentityMapper>();
         services.AddScoped<IMapper<AppUserDto, AppUser>, AppUserDtoMapper>();
 
         services.AddScoped<IAppUserRepository, AppUserRepository>();

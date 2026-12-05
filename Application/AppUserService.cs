@@ -11,9 +11,8 @@ namespace Application;
 public class AppUserService(
     IAppUserRepository appUserRepository,
     IProcessedMessageRepository processedMessageRepository,
-    IBaseUow uow,
-    IMapper<AppUser, AppUser> mapper)
-    : BaseService<AppUser, AppUser, IAppUserRepository>(uow, appUserRepository, mapper), IAppUserService
+    IBaseUow uow)
+    : BaseService<AppUser, IAppUserRepository>(uow, appUserRepository), IAppUserService
 {
     public async Task<IMethodResponse<bool>> SyncFromIdentityAsync(Guid messageId, AppUser appUser)
     {

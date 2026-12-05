@@ -41,14 +41,13 @@ projection of the authenticated Keycloak user.
 - Redis caching
 - RabbitMQ topic-exchange messaging
 - Sentry/Glitchtip-compatible error reporting
-- `alaasmagi.Base.*` version `1.8.0`
+- `alaasmagi.Base.*` version `2.0.0`
 
 ## Folder Tree
 
 ```text
 .
 |-- Application
-|   |-- AppUserIdentityMapper.cs
 |   |-- AppUserService.cs
 |   |-- IdentityEventHandler.cs
 |   `-- ProcessedMessageService.cs
@@ -192,9 +191,8 @@ saves; the Unit of Work commits.
 
 Contains application service implementations.
 
-`AppUserService` inherits `BaseService<AppUser, AppUser, IAppUserRepository>` from
-`alaasmagi.Base.Application`. The application and domain model are the same type here, so the service
-uses an identity mapper.
+`AppUserService` inherits the mapper-free `BaseService<AppUser, IAppUserRepository>` from
+`alaasmagi.Base.Application`. The service works directly on the domain entity, so no service mapper is needed.
 
 The Base service handles the usual CRUD flow:
 
