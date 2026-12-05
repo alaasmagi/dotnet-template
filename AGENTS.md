@@ -187,7 +187,8 @@ Write custom behavior only where the feature differs from generic CRUD or messag
 ## 8. Platform Integration
 <!-- Only if the project uses the shared hubs. -->
 ### Contracts - HARD rules
-- The JWT contract (`docs/contracts/jwt-contract.md`) and the event contract (`docs/contracts/event-contract.md`) in `alaasmagi/base-nuget` are the source of truth. Read the relevant one before any work on auth/claims or events.
+- The JWT contract (`docs/jwt-contract.md`) and the event contract (`docs/event-contract.md`) in this repo are the source of truth. Read the relevant one before any work on auth/claims or events.
+- These are copies of `docs/contracts/` in `alaasmagi/base-nuget`, which owns them. Never edit them here. If a contract needs a change, tell me; it is changed in base-nuget and copied here.
 - Implement them exactly as written: same field names, types, casing, values, routing keys and structure. No renamed, added, removed, merged or "improved" fields, no local variants or workarounds in the app.
 - If a contract doesn't fit the task, seems wrong, is ambiguous, or doesn't cover what's needed - stop and tell me before implementing anything that depends on it. Explain what doesn't fit and why. Never change, extend or reinterpret a contract yourself.
 
@@ -215,6 +216,7 @@ Write custom behavior only where the feature differs from generic CRUD or messag
 - `.env` always starts with `ASPNETCORE_ENVIRONMENT`, `APP_PORT`, `HOST_PORT`, followed by the app's own variables.
 - The database is configured with one variable, `DATABASE_CONNECTION_STRING`. Never split it into host/user/password variables.
 - `.env.example` is a copy of `.env` with the same keys in the same order and all values empty.
+- `.env.example` contains no comments.
 - `.env` and `.env.example` must ALWAYS be in sync. Every added, renamed or removed variable is changed in both files in the same step.
 - Format is exactly `UPPER_SNAKE_CASE=value` - no spaces around `=`, no other naming style. In `.env.example`: `UPPER_SNAKE_CASE=`
 - Never invent secret values. A new secret goes into `.env` with an empty value and is listed under Manual steps for me to fill in.

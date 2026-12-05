@@ -2,17 +2,6 @@ namespace Web.Configuration;
 
 public static class DotEnvConfiguration
 {
-    public static void ConfigureAspNetCoreUrls()
-    {
-        var configuredAppPort = Environment.GetEnvironmentVariable("APP_PORT") ??
-                                Environment.GetEnvironmentVariable("PORT");
-        if (!string.IsNullOrWhiteSpace(configuredAppPort) &&
-            string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
-        {
-            Environment.SetEnvironmentVariable("ASPNETCORE_URLS", $"http://+:{configuredAppPort}");
-        }
-    }
-
     public static void LoadFromRepositoryRoot()
     {
         var envPath = FindDotEnvPath();

@@ -1,7 +1,6 @@
 using Web.Configuration;
 
 DotEnvConfiguration.LoadFromRepositoryRoot();
-DotEnvConfiguration.ConfigureAspNetCoreUrls();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.ConfigureApplicationServices();

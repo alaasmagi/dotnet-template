@@ -32,6 +32,7 @@ public static class ServiceConfiguration
 {
     public static void ConfigureApplicationServices(this WebApplicationBuilder builder)
     {
+        var appPort = RequiredConfiguration.AppPort();
         var keycloakOptions = RequiredConfiguration.KeycloakOptions();
         var rabbitMqOptions = RequiredConfiguration.RabbitMqOptions();
         var appMessagingOptions = RequiredConfiguration.AppMessagingOptions();
@@ -39,6 +40,7 @@ public static class ServiceConfiguration
         var baseCacheOptions = RequiredConfiguration.BaseCacheOptions();
         var apiRateLimitOptions = RequiredConfiguration.ApiRateLimitOptions();
 
+        builder.WebHost.UseUrls($"http://+:{appPort}");
         builder.ConfigureApplicationLogging();
         builder.ConfigureGlitchtip();
 
