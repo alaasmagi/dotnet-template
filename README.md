@@ -120,9 +120,19 @@ projection of the authenticated Keycloak user.
 |   |-- IdentityEventHandlerTests.cs
 |   |-- MapperTests.cs
 |   |-- MessagingTests.cs
-|   `-- ProcessedMessageServiceTests.cs
+|   |-- ProcessedMessageServiceTests.cs
+|   `-- RequiredConfigurationTests.cs
+|-- docs
+|   |-- event-contract.md
+|   `-- jwt-contract.md
+|-- .github
+|   `-- workflows
+|       `-- deploy.yml
+|-- .dockerignore
 |-- .env.example
 |-- Directory.Build.props
+|-- Dockerfile
+|-- docker-compose.yml
 `-- alaasmagi-dotnet-template.sln
 ```
 
@@ -326,6 +336,8 @@ required value fails at startup.
 Required runtime values:
 
 ```text
+APP_PORT               (the app binds to http://+:APP_PORT)
+HOST_PORT              (host port published by docker-compose.yml)
 DATABASE_CONNECTION_STRING
 REDIS_CONNECTION_STRING
 CACHE_KEY_PREFIX
@@ -345,10 +357,6 @@ KEYCLOAK_CLIENT_SECRET
 Optional values:
 
 ```text
-APP_PORT
-PORT
-ASPNETCORE_URLS
-HOST_PORT
 GLITCHTIP_DSN          (empty disables Glitchtip)
 GLITCHTIP_RELEASE      (required when GLITCHTIP_DSN is set)
 ```
@@ -403,7 +411,7 @@ varies per event type.
 
 ### RabbitMQ setup
 
-Topology follows the platform event contract (`docs/contracts/event-contract.md` in `alaasmagi/base-nuget`)
+Topology follows the platform event contract (`docs/event-contract.md`)
 and is created manually. For an app with slug `{slug}` (`APP_SLUG`):
 
 | Item | Setting |
@@ -420,7 +428,7 @@ Messages in `{slug}.dlq` are inspected and moved back manually; nothing is repla
 
 ### Keycloak setup
 
-Authentication follows the platform JWT contract (`docs/contracts/jwt-contract.md` in `alaasmagi/base-nuget`).
+Authentication follows the platform JWT contract (`docs/jwt-contract.md`).
 
 1. Create a confidential client for this backend. Its client id is `KEYCLOAK_CLIENT_ID`, used both as the
    OIDC client of the MVC pages and as the expected token audience of the API; its secret is
@@ -516,6 +524,40 @@ Apply migrations:
 ```bash
 dotnet ef database update --project DataAccess/DataAccess.csproj --startup-project Web/Web.csproj --context AppDbContext
 ```
+
+## Deployment
+
+Deployment follows `AGENTS.md` Section 10: `Dockerfile`, `docker-compose.yml` and
+`.github/workflows/deploy.yml`. The workflow runs on `workflow_dispatch` or on a push to `main` whose
+commit message contains `[DEPLOY]`, builds the image, writes `.env` from GitHub secrets and starts the
+container on the VPS. Replace `<app-slug>` in `docker-compose.yml` and `deploy.yml` with the app slug.
+
+GitHub secrets to create:
+
+```text
+VPS_SSH_KEY
+VPS_HOST
+VPS_PORT
+DATABASE_CONNECTION_STRING
+REDIS_CONNECTION_STRING
+CACHE_KEY_PREFIX
+CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS
+RABBITMQ_URI
+RABBITMQ_QUEUE
+RABBITMQ_EXCHANGE
+APP_SLUG
+GLITCHTIP_DSN          (optional)
+GLITCHTIP_RELEASE      (optional)
+RATE_LIMIT_PERMIT_LIMIT
+RATE_LIMIT_WINDOW_SECONDS
+RATE_LIMIT_QUEUE_LIMIT
+KEYCLOAK_AUTHORITY
+KEYCLOAK_CLIENT_ID
+KEYCLOAK_CLIENT_SECRET
+```
+
+`ASPNETCORE_ENVIRONMENT` is set to `Production` by the workflow, and `APP_PORT` / `HOST_PORT` come from the
+workflow-level `env`.
 
 ## Adding a New Feature
 

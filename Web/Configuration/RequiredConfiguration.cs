@@ -7,6 +7,8 @@ namespace Web.Configuration;
 
 public static class RequiredConfiguration
 {
+    public static int AppPort() => RequiredPositiveInt("APP_PORT");
+
     public static string AppConnectionString()
     {
         return Required(
