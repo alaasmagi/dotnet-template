@@ -1,0 +1,109 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "alaasmagi",
+  "classifications": [
+    "Keycloak"
+  ],
+  "identity": "Alaasmagi.Keycloak.Realm",
+  "name": "Keycloak realm",
+  "shortName": "kc-realm",
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "symbols": {
+    "AppName": {
+      "type": "parameter",
+      "datatype": "text",
+      "isRequired": true,
+      "description": "Rakenduse kuvatav nimi (nt FoodRoulette)",
+      "replaces": "__APP_NAME__"
+    },
+    "AppSlug": {
+      "type": "parameter",
+      "datatype": "text",
+      "isRequired": true,
+      "description": "Realmi nimi ja klientide eesliide, väiketähed ja sidekriipsud (nt food-app)",
+      "replaces": "__APP_SLUG__"
+    },
+    "EnvPrefix": {
+      "type": "derived",
+      "valueSource": "AppSlug",
+      "valueTransform": "envPrefix",
+      "replaces": "__ENV_PREFIX__"
+    },
+    "ApiHost": {
+      "type": "parameter",
+      "datatype": "text",
+      "isRequired": true,
+      "description": "API toodangu host ilma https:// (nt food-api.alaasmagi.dev)",
+      "replaces": "__API_HOST__"
+    },
+    "WebHost": {
+      "type": "parameter",
+      "datatype": "text",
+      "defaultValue": "example.com",
+      "description": "Veebi toodangu host ilma https:// (nt food.alaasmagi.dev)",
+      "replaces": "__WEB_HOST__"
+    },
+    "ApiDevPort": {
+      "type": "parameter",
+      "datatype": "text",
+      "defaultValue": "5000",
+      "description": "API lokaalne port",
+      "replaces": "__API_DEV_PORT__"
+    },
+    "WebDevPort": {
+      "type": "parameter",
+      "datatype": "text",
+      "defaultValue": "5173",
+      "description": "Veebi lokaalne port (Vite vaikimisi 5173)",
+      "replaces": "__WEB_DEV_PORT__"
+    },
+    "MobileScheme": {
+      "type": "parameter",
+      "datatype": "text",
+      "defaultValue": "myapp",
+      "description": "Mobiiliäpi URL-skeem (nt foodroulette)",
+      "replaces": "__MOBILE_SCHEME__"
+    },
+    "IncludeWebClient": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Lisa veebi (SPA) klient"
+    },
+    "IncludeMobileClient": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Lisa mobiiliäpi klient"
+    },
+    "IncludeTvClient": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Lisa TV/seadme klient (OAuth device flow)"
+    },
+    "IncludeApiServiceAccount": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Luba API kliendile service account (client credentials masinatevaheliseks suhtluseks)"
+    }
+  },
+  "forms": {
+    "dashToUnderscore": {
+      "identifier": "replace",
+      "pattern": "-",
+      "replacement": "_"
+    },
+    "envPrefix": {
+      "identifier": "chain",
+      "steps": [
+        "dashToUnderscore",
+        "upperCase"
+      ]
+    }
+  }
+}
