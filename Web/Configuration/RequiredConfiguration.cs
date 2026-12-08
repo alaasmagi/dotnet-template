@@ -72,9 +72,9 @@ public static class RequiredConfiguration
             Password = Uri.UnescapeDataString(credentials[1]),
             VirtualHost = RabbitMqVirtualHost(uri),
             Exchange = Required(
-                Environment.GetEnvironmentVariable("RABBITMQ_EXCHANGE"),
-                "RabbitMQ exchange",
-                "RABBITMQ_EXCHANGE"),
+                Environment.GetEnvironmentVariable("RABBITMQ_NOTIFICATION_EXCHANGE"),
+                "RabbitMQ notification-hub exchange",
+                "RABBITMQ_NOTIFICATION_EXCHANGE"),
             UseTls = uri.Scheme.Equals("amqps", StringComparison.OrdinalIgnoreCase)
         };
     }

@@ -41,7 +41,7 @@ projection of the authenticated Keycloak user.
 - Redis caching
 - RabbitMQ topic-exchange messaging
 - Sentry/Glitchtip-compatible error reporting
-- `alaasmagi.Base.*` version `2.0.0`
+- `alaasmagi.Base.*` version `2.1.0`
 
 ## Folder Tree
 
@@ -344,7 +344,7 @@ CACHE_KEY_PREFIX
 CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS
 RABBITMQ_URI
 RABBITMQ_QUEUE
-RABBITMQ_EXCHANGE
+RABBITMQ_NOTIFICATION_EXCHANGE
 APP_SLUG
 RATE_LIMIT_PERMIT_LIMIT
 RATE_LIMIT_WINDOW_SECONDS
@@ -422,7 +422,7 @@ and is created manually. For an app with slug `{slug}` (`APP_SLUG`):
 | Dead-letter queue | Durable quorum queue `{slug}.dlq`, bound to `dead-letter` with routing key `{slug}` |
 | Identity events | Bind `{slug}` to `identity-hub.events` with `identity-hub.{slug}.#` |
 | ai-hub replies (when used) | Bind `{slug}` to `ai-hub.events` with `ai-hub.{slug}.#` |
-| Publishing | `RABBITMQ_EXCHANGE` is the one exchange the app publishes to, e.g. `notification-hub.commands` |
+| Publishing | `RABBITMQ_NOTIFICATION_EXCHANGE` is the notification-hub exchange the app publishes to, `notification-hub.commands` |
 
 Messages in `{slug}.dlq` are inspected and moved back manually; nothing is replayed automatically.
 
@@ -544,7 +544,7 @@ CACHE_KEY_PREFIX
 CACHE_DEFAULT_ABSOLUTE_EXPIRATION_SECONDS
 RABBITMQ_URI
 RABBITMQ_QUEUE
-RABBITMQ_EXCHANGE
+RABBITMQ_NOTIFICATION_EXCHANGE
 APP_SLUG
 GLITCHTIP_DSN          (optional)
 GLITCHTIP_RELEASE      (optional)
