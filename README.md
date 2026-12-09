@@ -41,7 +41,7 @@ projection of the authenticated Keycloak user.
 - Redis caching
 - RabbitMQ topic-exchange messaging
 - Sentry/Glitchtip-compatible error reporting
-- `alaasmagi.Base.*` version `2.1.0`
+- `alaasmagi.Base.*` version `2.2.0`
 
 ## Folder Tree
 

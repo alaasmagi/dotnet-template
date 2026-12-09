@@ -7,11 +7,11 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="alaasmagi.Base.Cache" Version="2.1.0" />
-      <PackageReference Include="alaasmagi.Base.DTO" Version="2.1.0" />
-      <PackageReference Include="alaasmagi.Base.Keycloak" Version="2.1.0" />
-      <PackageReference Include="alaasmagi.Base.Message" Version="2.1.0" />
-      <PackageReference Include="alaasmagi.Base.Message.RabbitMQ" Version="2.1.0" />
+      <PackageReference Include="alaasmagi.Base.Cache" Version="2.2.0" />
+      <PackageReference Include="alaasmagi.Base.DTO" Version="2.2.0" />
+      <PackageReference Include="alaasmagi.Base.Keycloak" Version="2.2.0" />
+      <PackageReference Include="alaasmagi.Base.Message" Version="2.2.0" />
+      <PackageReference Include="alaasmagi.Base.Message.RabbitMQ" Version="2.2.0" />
       <PackageReference Include="StackExchange.Redis" Version="3.5.0" />
     </ItemGroup>
 
